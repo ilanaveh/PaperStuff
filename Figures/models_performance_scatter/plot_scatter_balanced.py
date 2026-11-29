@@ -43,10 +43,15 @@ fr_sufs = ['_freeze']  # ['_freeze', '']
 
 add_HR_model = True
 add_mixed_low_model = False
+add_mixed_4to8 = True
+add_mixed_2to8 = False
 add_low_blur_grid = True
 add_pt_background = True  # shade the pretraining-range axis
 add_chance_line = True
 add_intermediate_test_blurs = False  # Include test blurs 12 and 24.
+
+if add_mixed_4to8:
+    paths.SCATTER_FIGURE = paths.SCATTER_FIGURE.replace('.png', '_add4-8.png')
 
 y_pt_top = 8
 # Positive blurs are spaced in log2 steps; zero blur precedes them.
@@ -67,6 +72,7 @@ pt_ranges = {
     '4': [4],  # [3.9, 4.1],
     '0-4': [0, 4],
     '4-8': [4, 8],
+    '2-8': [2, 8],
     '8': [8],  # [7.9, 8.1],
     '0-8': [0, 8],
     '8-16': [8, 16],
@@ -75,7 +81,8 @@ pt_ys = {
     '0': y_pt_top,
     '4': y_pt_top,
     '0-4': y_pt_top-2*pt_row_spacing,
-    '4-8': y_pt_top-3*pt_row_spacing,
+    '4-8': y_pt_top-4*pt_row_spacing,
+    '2-8': y_pt_top-5*pt_row_spacing,
     '8': y_pt_top,
     '0-8': y_pt_top-2*pt_row_spacing,
     '8-16': y_pt_top-3*pt_row_spacing,
@@ -89,7 +96,12 @@ grid_style = plt.rcParams['grid.linestyle']
 grid_width = plt.rcParams['grid.linewidth']
 grid_alpha = plt.rcParams['grid.alpha']
 
-
+models_not_finished = [
+    'RAF_blur16_pretrained2-8_freeze',
+    'RAF_blur32_pretrained2-8_freeze',
+    'RAF_blur64_pretrained2-8_freeze',
+    'RAF_blur128_pretrained2-8_freeze',
+                       ]
 
 ALIASES = {
     'RAF_blur8_pretrained0-8_freeze': 'RAF_blur8_pretrained0-8_freeze_fix_projs',
@@ -146,6 +158,8 @@ if add_intermediate_test_blurs:
     test_blurs = sorted(test_blurs + [12, 24])
 pt_blurs = [f'{low_blur}', f'0-{low_blur}']
 pt_blurs = [0] + pt_blurs if add_HR_model else pt_blurs
+pt_blurs = pt_blurs + [f'{int(low_blur/2)}-{low_blur}'] if add_mixed_4to8 else pt_blurs
+pt_blurs = pt_blurs + [f'{int(low_blur/4)}-{low_blur}'] if add_mixed_2to8 else pt_blurs
 pt_blurs = pt_blurs + [f'{low_blur}-{lower_blurs[low_blur]}'] if add_mixed_low_model else pt_blurs
 
 if add_low_blur_grid:
@@ -159,6 +173,10 @@ if add_chance_line:
 
 models = {f'RAF_blur{tb}_pretrained{pt}{fr_suf}': tb for tb in test_blurs for fr_suf in fr_sufs
           for pt in pt_blurs}
+
+for mdl in models_not_finished:
+    if mdl in models:
+        models.pop(mdl)
 
 means, errs = collect_results(results, models, balanced=True)
 
