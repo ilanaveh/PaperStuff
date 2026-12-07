@@ -167,6 +167,33 @@ ATTENTION_MAP_CONFIGS["models_only_blurred_s8"] = {
         "RAF_blur8_freeze": 8,
     },
 }
+ATTENTION_MAP_CONFIGS["irse_models"] = {
+    **deepcopy(ATTENTION_MAP_CONFIGS["models_only_blurred_s8"]),
+    "models": [
+        "RAF_blur8_pretrained0-8_irse_freeze",
+        "RAF_blur8_irse_freeze",
+        "RAF_blur0_pretrained0-8_irse_freeze",
+    ],
+    "model_labels": {
+        "RAF_blur8_pretrained0-8_irse_freeze": "Mixed-High-S8",
+        "RAF_blur8_irse_freeze": "Low-S8",
+        "RAF_blur0_pretrained0-8_irse_freeze": "Mixed-High-S0",
+    },
+    "model_pretrain_regimes": {
+        "RAF_blur8_pretrained0-8_irse_freeze": "Mixed\nResolution",
+        "RAF_blur8_irse_freeze": "Low\nResolution",
+        "RAF_blur0_pretrained0-8_irse_freeze": "Mixed\nResolution",
+    },
+    "mean_face_blur_sigma": {
+        "RAF_blur8_pretrained0-8_irse_freeze": 8,
+        "RAF_blur8_irse_freeze": 8,
+    },
+    # "show_wasserstein_histogram": False,
+    "wasserstein_histogram_csv": str(
+        Path(paths.PROTOTYPE_DIR) / "attention_comparisons"
+        / "paired_resolution_vs_model_irse" / "paired_distances.csv"
+    ),
+}
 DEFAULT_ATTENTION_MAP_CONFIG = "current"
 
 

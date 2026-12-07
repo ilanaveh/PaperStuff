@@ -194,7 +194,14 @@ def plot_attention_maps(config):
     table_right = table_fraction - 0.01
     desired_left = table_right + config["table_map_gap_inches"] / figure_width
     column_width = max(ax.get_position().width for ax in axs.flat)
-    column_pitch = column_width + config["attention_map_column_gap_inches"] / figure_width
+    if config["show_wasserstein_histogram"] and ncols > 1:
+        column_pitch = column_width + config["attention_map_column_gap_inches"] / figure_width
+    elif ncols > 1:
+        # Distribute the maps across the full width when no Wasserstein panel
+        # is taking space at the right of the figure.
+        column_pitch = (0.99 - desired_left - column_width) / (ncols - 1)
+    else:
+        column_pitch = column_width
     row_height = max(ax.get_position().height for ax in axs.flat)
     row_pitch = row_height + config["attention_map_row_gap_inches"] / figure_height
     rows_top = max(ax.get_position().y1 for ax in axs[0]) + config["rows_top_shift_inches"] / figure_height
@@ -304,47 +311,48 @@ def plot_attention_maps(config):
                     weight=title_weight, pad=config["example_input_sigma_title_pad_points"],
                 )
 
-    # Brackets use table coordinates to stay aligned when figure height is fitted.
-    table_pos = table_ax.get_position()
-    bracket_left = (maps_right + (config["row_background_padding_inches"]
-                    + config["row_bracket_gap_inches"]) / figure_width - table_pos.x0) / table_pos.width
-    bracket_width = config["row_bracket_width_inches"] / (figure_width * table_pos.width)
+    if config["show_wasserstein_histogram"]:
+        # Brackets use table coordinates to stay aligned when figure height is fitted.
+        table_pos = table_ax.get_position()
+        bracket_left = (maps_right + (config["row_background_padding_inches"]
+                        + config["row_bracket_gap_inches"]) / figure_width - table_pos.x0) / table_pos.width
+        bracket_width = config["row_bracket_width_inches"] / (figure_width * table_pos.width)
 
-    def add_right_bracket(x, y1, y2, label):
-        fig.add_artist(Line2D(
-            [x, x + bracket_width, x + bracket_width, x], [y1, y1, y2, y2],
-            transform=table_ax.transAxes, color="black",
-            linewidth=config["row_bracket_linewidth"], clip_on=False, zorder=-0.5,
-        ))
-        # White label background masks the stem directly underneath the text.
-        table_ax.text(x + bracket_width, (y1 + y2) / 2, label,
-                      ha="center", va="center", fontsize=config["model_table_font_size"],
-                      bbox=dict(facecolor="white", edgecolor="none",
-                                pad=config["row_bracket_label_padding_points"]),
-                      clip_on=False, zorder=20)
+        def add_right_bracket(x, y1, y2, label):
+            fig.add_artist(Line2D(
+                [x, x + bracket_width, x + bracket_width, x], [y1, y1, y2, y2],
+                transform=table_ax.transAxes, color="black",
+                linewidth=config["row_bracket_linewidth"], clip_on=False, zorder=-0.5,
+            ))
+            # White label background masks the stem directly underneath the text.
+            table_ax.text(x + bracket_width, (y1 + y2) / 2, label,
+                          ha="center", va="center", fontsize=config["model_table_font_size"],
+                          bbox=dict(facecolor="white", edgecolor="none",
+                                    pad=config["row_bracket_label_padding_points"]),
+                          clip_on=False, zorder=20)
 
-    bracket_centers = []
-    for index, (first, second) in enumerate(config["row_bracket_pairs"]):
-        if first not in model_row_indices or second not in model_row_indices:
-            continue
-        first_pos = axs[model_row_indices[first], 0].get_position()
-        second_pos = axs[model_row_indices[second], 0].get_position()
-        y1 = first_pos.y0 + first_pos.height / 2
-        y2 = second_pos.y0 + second_pos.height / 2
-        half_gap = config["row_bracket_vertical_gap_inches"] / (2 * figure_height)
-        y_offset = config["row_bracket_y_offsets_inches"][index] / figure_height
-        add_right_bracket(bracket_left, y1 - half_gap + y_offset,
-                          y2 + half_gap + y_offset, config["row_bracket_labels"][index])
-        bracket_centers.append((y1 + y2) / 2)
-    if len(bracket_centers) == 2 and "histogram" in panel_types:
-        outer_left = bracket_left + bracket_width + config["row_bracket_outer_gap_inches"] / (
-            figure_width * table_pos.width
-        )
-        center = sum(bracket_centers) / 2
-        half_height = abs(bracket_centers[0] - bracket_centers[1]) / 2
-        half_height *= config["row_bracket_outer_height_scale"]
-        add_right_bracket(outer_left, center + half_height, center - half_height,
-                          config["row_bracket_outer_label"])
+        bracket_centers = []
+        for index, (first, second) in enumerate(config["row_bracket_pairs"]):
+            if first not in model_row_indices or second not in model_row_indices:
+                continue
+            first_pos = axs[model_row_indices[first], 0].get_position()
+            second_pos = axs[model_row_indices[second], 0].get_position()
+            y1 = first_pos.y0 + first_pos.height / 2
+            y2 = second_pos.y0 + second_pos.height / 2
+            half_gap = config["row_bracket_vertical_gap_inches"] / (2 * figure_height)
+            y_offset = config["row_bracket_y_offsets_inches"][index] / figure_height
+            add_right_bracket(bracket_left, y1 - half_gap + y_offset,
+                              y2 + half_gap + y_offset, config["row_bracket_labels"][index])
+            bracket_centers.append((y1 + y2) / 2)
+        if len(bracket_centers) == 2 and "histogram" in panel_types:
+            outer_left = bracket_left + bracket_width + config["row_bracket_outer_gap_inches"] / (
+                figure_width * table_pos.width
+            )
+            center = sum(bracket_centers) / 2
+            half_height = abs(bracket_centers[0] - bracket_centers[1]) / 2
+            half_height *= config["row_bracket_outer_height_scale"]
+            add_right_bracket(outer_left, center + half_height, center - half_height,
+                              config["row_bracket_outer_label"])
 
     if len(genders) == 1:
         axs[human_r, 0].set_ylabel(config["human_label"], fontsize=config["font_size"])
